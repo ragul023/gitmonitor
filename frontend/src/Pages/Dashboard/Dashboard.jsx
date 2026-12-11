@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState } from "react";
 import { gsap } from "gsap";
+import { withMotion } from "../../utils/withMotion";
 import {
   Activity,
   GitCommit,
@@ -147,7 +148,7 @@ function Dashboard({
 
   useEffect(() => {
     if (loading || error || !dashboard || !containerRef.current) return undefined;
-    const ctx = gsap.context(() => {
+    return withMotion(() => {
       const animateFromToIfPresent = (selector, fromVars, toVars) => {
         const targets = gsap.utils.toArray(selector, containerRef.current);
         if (targets.length) gsap.fromTo(targets, fromVars, toVars);
@@ -174,7 +175,6 @@ function Dashboard({
         { scaleY: 1, duration: 0.5, stagger: 0.06, delay: 0.2, ease: "power2.out", clearProps: "transform" }
       );
     }, containerRef);
-    return () => ctx.revert();
   }, [dashboard, loading, error]);
 
   const stats = dashboard?.stats || {

@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState } from "react";
 import { gsap } from "gsap";
+import { withMotion } from "../../utils/withMotion";
 import { Plus, X, GitFork as Github, GitBranch, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import RepositoryCard from "../../Components/RepositoryCard/RepositoryCard";
@@ -46,7 +47,7 @@ function Repositories({
     if (hasAnimatedRef.current) return undefined;
     hasAnimatedRef.current = true;
 
-    const ctx = gsap.context(() => {
+    return withMotion(() => {
       gsap.fromTo(
         cards,
         { opacity: 0, y: 20 },
@@ -60,7 +61,6 @@ function Repositories({
         }
       );
     }, containerRef);
-    return () => ctx.revert();
   }, [repositories.length]);
 
   const openAddDialog = async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { gsap } from "gsap";
+import { withMotion } from "../utils/withMotion";
 import {
   GitBranch,
 //   Github,
@@ -38,7 +39,7 @@ function ConnectGithub() {
   }, [oauthError, setSearchParams]);
 
   useEffect(() => {
-    const ctx = gsap.context(() => {
+    return withMotion(() => {
       const tl = gsap.timeline({
         defaults: {
           ease: "power3.out",
@@ -101,8 +102,6 @@ function ConnectGithub() {
           "-=0.15"
         );
     }, pageRef);
-
-    return () => ctx.revert();
   }, []);
 
 const handleConnectGithub = async () => {

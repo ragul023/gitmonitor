@@ -6,6 +6,11 @@ const {
   getAvatarUrl,
   isBotUser,
 } = require("../../.github/scripts/update-contributors");
+const {
+  splitTableRow,
+  updateContributorWorkInMarkdown,
+  updateContributorWorkInReadme,
+} = require("../../.github/scripts/update-contributors-work");
 
 const SAMPLE_MD = `# Contributors
 
@@ -124,4 +129,135 @@ test("syncs contributors into README.md between CONTRIBUTORS markers without dup
   });
   assert.equal(duplicate.updated, false);
   assert.equal(duplicate.reason, "already-listed");
+});
+
+test("adds new contributor with PRs count 1 when 5-column table is used", () => {
+  const fiveColMd = `# Contributors
+
+## Core Maintainer
+
+| Avatar | GitHub | Role | Focus |
+| :---: | :--- | :--- | :--- |
+| <a href="https://github.com/ragul023"><img src="https://github.com/ragul023.png?size=80" width="40" height="40" alt="@ragul023" /></a> | [@ragul023](https://github.com/ragul023) | Creator & Maintainer | Architecture |
+
+## Community Contributors
+
+| Avatar | GitHub | Role | PRs | Focus |
+| :---: | :--- | :--- | :---: | :--- |
+| <a href="https://github.com/alice-dev"><img src="https://github.com/alice-dev.png?size=80" width="40" height="40" alt="@alice-dev" /></a> | [@alice-dev](https://github.com/alice-dev) | Contributor | 1 | PR #14: initial PR |
+`;
+  const res = addContributorToMarkdown({
+    markdown: fiveColMd,
+    username: "bob-dev",
+    prNumber: 20,
+    prTitle: "feat: add tests",
+  });
+
+  assert.equal(res.updated, true);
+  assert.match(res.content, /\| \[@bob-dev\]\(https:\/\/github\.com\/bob-dev\) \| Contributor \| 1 \| PR #20: feat: add tests \|/);
+});
+
+test("updates existing contributor PR count and Focus in CONTRIBUTORS.md and README.md", () => {
+  const sampleContributors = `# Contributors
+
+## Core Maintainer
+
+| Avatar | GitHub | Role | Focus |
+| :---: | :--- | :--- | :--- |
+| <a href="https://github.com/ragul023"><img src="https://github.com/ragul023.png?size=80" width="40" height="40" alt="@ragul023" /></a> | [@ragul023](https://github.com/ragul023) | Creator & Maintainer | Architecture |
+
+## Community Contributors
+
+| Avatar | GitHub | Role | PRs | Focus |
+| :---: | :--- | :--- | :---: | :--- |
+| <a href="https://github.com/alice-dev"><img src="https://github.com/alice-dev.png?size=80" width="40" height="40" alt="@alice-dev" /></a> | [@alice-dev](https://github.com/alice-dev) | Contributor | 1 | PR #14: fix: handle \\| pipe |
+`;
+
+  const sampleReadme = `# Repo
+
+<!-- CONTRIBUTORS:START -->
+| Avatar | GitHub | Role | PRs | Focus |
+| :---: | :--- | :--- | :---: | :--- |
+| <a href="https://github.com/ragul023"><img src="https://github.com/ragul023.png?size=80" width="40" height="40" alt="@ragul023" /></a> | [@ragul023](https://github.com/ragul023) | Creator & Maintainer | Core | Architecture |
+| <a href="https://github.com/alice-dev"><img src="https://github.com/alice-dev.png?size=80" width="40" height="40" alt="@alice-dev" /></a> | [@alice-dev](https://github.com/alice-dev) | Contributor | 1 | PR #14: fix: handle \\| pipe |
+<!-- CONTRIBUTORS:END -->
+`;
+
+  const rowCells = splitTableRow("| a | b | c | 1 | PR #14: fix \\| pipe |");
+  assert.deepEqual(rowCells, ["a", "b", "c", "1", "PR #14: fix \\| pipe"]);
+
+  const mdUpdated = updateContributorWorkInMarkdown({
+    markdown: sampleContributors,
+    username: "alice-dev",
+    prNumber: 25,
+    prTitle: "feat: add | filter",
+  });
+  assert.equal(mdUpdated.updated, true);
+  assert.equal(mdUpdated.prCount, 2);
+  assert.match(
+    mdUpdated.content,
+    /\| \[@alice-dev\]\(https:\/\/github\.com\/alice-dev\) \| Contributor \| 2 \| PR #14: fix: handle \\\| pipe; PR #25: feat: add \\\| filter \|/
+  );
+
+  // Duplicate PR # should not increment again.
+  const mdDup = updateContributorWorkInMarkdown({
+    markdown: mdUpdated.content,
+    username: "alice-dev",
+    prNumber: 25,
+    prTitle: "feat: add | filter",
+  });
+  assert.equal(mdDup.updated, false);
+  assert.equal(mdDup.reason, "pr-already-recorded");
+
+  // Core maintainer stays static in both CONTRIBUTORS.md and README.md.
+  const maintainerMd = updateContributorWorkInMarkdown({
+    markdown: mdUpdated.content,
+    username: "ragul023",
+    prNumber: 30,
+    prTitle: "chore: release",
+  });
+  assert.equal(maintainerMd.updated, false);
+  assert.equal(maintainerMd.reason, "not-listed");
+
+  const maintainerReadme = updateContributorWorkInReadme({
+    markdown: sampleReadme,
+    username: "ragul023",
+    prNumber: 30,
+    prTitle: "chore: release",
+  });
+  assert.equal(maintainerReadme.updated, false);
+  assert.equal(maintainerReadme.reason, "core-maintainer-static");
+
+  // README community contributor updates cleanly.
+  const readmeUpdated = updateContributorWorkInReadme({
+    markdown: sampleReadme,
+    username: "alice-dev",
+    prNumber: 25,
+    prTitle: "feat: add export",
+  });
+  assert.equal(readmeUpdated.updated, true);
+  assert.equal(readmeUpdated.prCount, 2);
+  assert.match(
+    readmeUpdated.content,
+    /\| \[@alice-dev\]\(https:\/\/github\.com\/alice-dev\) \| Contributor \| 2 \| PR #14: fix: handle \\\| pipe; PR #25: feat: add export \|/
+  );
+
+  // Unlisted users and bots are skipped.
+  const unlisted = updateContributorWorkInMarkdown({
+    markdown: sampleContributors,
+    username: "new-person",
+    prNumber: 31,
+    prTitle: "feat: first pr",
+  });
+  assert.equal(unlisted.updated, false);
+  assert.equal(unlisted.reason, "not-listed");
+
+  const bot = updateContributorWorkInMarkdown({
+    markdown: sampleContributors,
+    username: "dependabot[bot]",
+    prNumber: 32,
+    prTitle: "chore(deps): bump",
+  });
+  assert.equal(bot.updated, false);
+  assert.equal(bot.reason, "bot-or-empty");
 });

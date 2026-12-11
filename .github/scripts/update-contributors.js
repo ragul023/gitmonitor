@@ -4,6 +4,17 @@ const path = require("path");
 const PLACEHOLDER_LINE =
   "*No external community contributions yet—be the first! See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.*";
 const TABLE_HEADER = "| Avatar | GitHub | Role | Focus |\n| :---: | :--- | :--- | :--- |";
+const TABLE_HEADER_WITH_PRS = "| Avatar | GitHub | Role | PRs | Focus |\n| :---: | :--- | :--- | :---: | :--- |";
+
+const hasPrColumn = (markdown = "") => /\|\s*PRs\s*\|/i.test(String(markdown || ""));
+
+const formatPrEntry = (prNumber, prTitle = "") => {
+  const summary = sanitizeSummary(prTitle);
+  if (prNumber) {
+    return summary ? `PR #${prNumber}: ${summary}` : `PR #${prNumber}`;
+  }
+  return summary || "Merged pull request";
+};
 
 const getAvatarUrl = (username, avatarUrl = "") => {
   const cleanAvatar = String(avatarUrl || "").trim();
@@ -29,16 +40,14 @@ const isBotUser = (username = "") =>
 const README_START_MARKER = "<!-- CONTRIBUTORS:START -->";
 const README_END_MARKER = "<!-- CONTRIBUTORS:END -->";
 
-const buildContributorRow = ({ username, prNumber, prTitle = "", avatarUrl = "" }) => {
+const buildContributorRow = ({ username, prNumber, prTitle = "", avatarUrl = "", includePrCount = false }) => {
   const cleanUser = String(username || "").trim();
-  const summary = sanitizeSummary(prTitle);
-  const contributionText = prNumber
-    ? summary
-      ? `PR #${prNumber}: ${summary}`
-      : `PR #${prNumber}`
-    : summary || "Merged pull request";
+  const contributionText = formatPrEntry(prNumber, prTitle);
   const resolvedAvatarUrl = getAvatarUrl(cleanUser, avatarUrl);
-  return `| <a href="https://github.com/${cleanUser}"><img src="${resolvedAvatarUrl}" width="40" height="40" alt="@${cleanUser}" /></a> | [@${cleanUser}](https://github.com/${cleanUser}) | Contributor | ${contributionText} |`;
+  if (includePrCount) {
+    return `| <a href="https://github.com/${cleanUser}"><img src="${resolvedAvatarUrl}" width="40" height="40" alt="@${cleanUser}" /></a> | [@${cleanUser}](https://github.com/${cleanUser}) | Contributor | 1 | ${contributionText} |`;
+  }
+  return `| <a href="https://github.com/${cleanUser}"><img src="${resolvedAvatarUrl}" width="40" height="40" alt="@${cleanUser}" /></a> | [@${cleanUser}](https://github.com/username) | Contributor | ${contributionText} |`.replace("https://github.com/username", `https://github.com/${cleanUser}`);
 };
 
 const isAlreadyListed = (markdown, username) => {
@@ -66,10 +75,18 @@ const addContributorToMarkdown = ({
     return { updated: false, reason: "already-listed", content: markdown };
   }
 
-  const newRow = buildContributorRow({ username: cleanUser, prNumber, prTitle, avatarUrl });
-
   const sectionMarker = "## Community Contributors";
   const sectionIdx = markdown.indexOf(sectionMarker);
+  const sectionSlice = sectionIdx !== -1 ? markdown.slice(sectionIdx) : "";
+  const includePrCount = hasPrColumn(sectionSlice);
+  const newRow = buildContributorRow({
+    username: cleanUser,
+    prNumber,
+    prTitle,
+    avatarUrl,
+    includePrCount,
+  });
+
   if (sectionIdx === -1) {
     const trimmed = markdown.trimEnd();
     const content = `${trimmed}\n\n${sectionMarker}\n\n${TABLE_HEADER}\n${newRow}\n`;
@@ -124,11 +141,19 @@ const addContributorToReadme = ({
     return { updated: false, reason: "already-listed", content: markdown };
   }
 
-  const newRow = buildContributorRow({ username: cleanUser, prNumber, prTitle, avatarUrl });
+  const includePrCount = hasPrColumn(blockBody);
+  const newRow = buildContributorRow({
+    username: cleanUser,
+    prNumber,
+    prTitle,
+    avatarUrl,
+    includePrCount,
+  });
   const trimmedBlock = blockBody.trim();
+  const header = includePrCount ? TABLE_HEADER_WITH_PRS : TABLE_HEADER;
   const nextBlock = trimmedBlock
     ? `\n${trimmedBlock}\n${newRow}\n`
-    : `\n${TABLE_HEADER}\n${newRow}\n`;
+    : `\n${header}\n${newRow}\n`;
 
   const content = `${markdown.slice(0, blockStart)}${nextBlock}${markdown.slice(endIdx)}`;
   return { updated: true, reason: "readme-updated", content };
@@ -184,9 +209,14 @@ if (require.main === module) {
 }
 
 module.exports = {
+  README_END_MARKER,
+  README_START_MARKER,
   addContributorToMarkdown,
   addContributorToReadme,
+  formatPrEntry,
   getAvatarUrl,
+  hasPrColumn,
+  isAlreadyListed,
   isBotUser,
   sanitizeSummary,
 };

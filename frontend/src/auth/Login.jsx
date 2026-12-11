@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { gsap } from "gsap";
+import { withMotion } from "../utils/withMotion";
 
 import {
   GitBranch,
@@ -36,7 +37,7 @@ function Login() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const ctx = gsap.context(() => {
+    return withMotion(() => {
       const tl = gsap.timeline({
         defaults: {
           ease: "power3.out",
@@ -164,8 +165,6 @@ function Login() {
         ease: "none",
       });
     }, pageRef);
-
-    return () => ctx.revert();
   }, []);
 
   const handleLogin = async (e) => {

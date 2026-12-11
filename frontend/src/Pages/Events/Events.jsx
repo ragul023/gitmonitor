@@ -1,11 +1,13 @@
 import { useRef, useEffect, useState } from "react";
 import { gsap } from "gsap";
+import { withMotion } from "../../utils/withMotion";
 import { Search, Activity, GitCommit, GitPullRequest, CircleDot, X, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import EventDetails from "../../Components/EventDetails/EventDetails";
 import { getEvent, getEventFilters, getEvents } from "../../api/event.api";
 import { recoverAllWebhooks } from "../../api/repository.api";
+import EventDateFilters from "./EventDateFilters";
 import "./Events.css";
 
 const defaultEventTypes = [
@@ -49,6 +51,7 @@ function Events({ selectedRepositoryId }) {
   const [actionOptions, setActionOptions] = useState([]);
   const [branchFilter, setBranchFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
+  const [dateBounds, setDateBounds] = useState({});
   const [events, setEvents] = useState([]);
   const [branches, setBranches] = useState(["all"]);
   const [users, setUsers] = useState(["all"]);
@@ -70,6 +73,7 @@ function Events({ selectedRepositoryId }) {
     branch: branchFilter,
     actor: userFilter,
     search: search.trim() || undefined,
+    ...dateBounds,
     refreshKey,
   });
   const loading = loadedKey !== requestKey;
@@ -147,14 +151,13 @@ function Events({ selectedRepositoryId }) {
     const rows = gsap.utils.toArray(".events-row", containerRef.current);
     if (!rows.length) return undefined;
 
-    const ctx = gsap.context(() => {
+    return withMotion(() => {
       gsap.fromTo(
         rows,
         { opacity: 0, y: 15 },
         { opacity: 1, y: 0, duration: 0.4, stagger: 0.04, ease: "power2.out", clearProps: "transform,opacity" }
       );
     }, containerRef);
-    return () => ctx.revert();
   }, [events]);
 
   const updateFilter = (setter, value) => {
@@ -314,6 +317,8 @@ function Events({ selectedRepositoryId }) {
             ))}
           </select>
         </div>
+
+        <EventDateFilters bounds={dateBounds} onChange={(bounds) => updateFilter(setDateBounds, bounds)} />
       </div>
 
       <div className="events-table glass" aria-busy={loading}>

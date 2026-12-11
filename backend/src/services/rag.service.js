@@ -30,6 +30,9 @@ const CANDIDATE_K = 24;
 const TOP_K_CHUNKS = 8;
 const MAX_RAG_CONTEXT_TOKENS = 4200;
 const EMBEDDING_BATCH_SIZE = 16;
+// Reciprocal Rank Fusion constant, mirrored from pgvector.service.js so the in-process
+// hybrid ranker and the pgvector ranker score the same way.
+const RRF_K = 60;
 
 const CODE_BOUNDARY_REGEX =
   /^(?:export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let|var)|(?:async\s+)?function\s+\w+|class\s+\w+|const\s+\w+\s*=\s*(?:async\s*)?\([^)]*\)\s*=>|def\s+\w+|async\s+def\s+\w+|func\s+\w+|(?:router|app)\.(?:get|post|put|patch|delete|use)\(|(?:describe|it|test)\()/;
@@ -144,7 +147,23 @@ const chunkText = (
 
 const tokenize = (text) => {
   if (!text || typeof text !== "string") return [];
-  return text.toLowerCase().split(/[^a-z0-9_]+/).filter((token) => token.length > 1);
+  const tokens = new Set();
+  const add = (raw) => {
+    const token = raw.toLowerCase();
+    if (token.length > 1) tokens.add(token);
+  };
+  for (const word of text.split(/[^a-zA-Z0-9_]+/)) {
+    if (!word) continue;
+    add(word); // original identifier stays searchable as a whole
+    if (word.includes("_")) {
+      for (const part of word.split("_")) add(part); // snake_case sub-tokens
+    }
+    const camelParts = word.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/);
+    if (camelParts.length > 1) {
+      for (const part of camelParts) add(part); // camelCase sub-tokens
+    }
+  }
+  return [...tokens];
 };
 
 const cosineSimilarity = (vecA, vecB) => {
@@ -878,11 +897,21 @@ const rerankChunks = async ({ question, candidates, topK = TOP_K_CHUNKS }) => {
       .sort((a, b) => b.score - a.score);
   }
 
-  // Pack final chunks within MAX_RAG_CONTEXT_TOKENS budget.
+  // Pack final chunks within MAX_RAG_CONTEXT_TOKENS budget, with a per-file cap so one
+  // large file cannot crowd out the other relevant files. The cap relaxes when few
+  // distinct files are available: max(2, ceil(topK / distinctFiles)) keeps at least two
+  // slots per file when there are few of them, and never below two otherwise.
+  const distinctFiles = new Set(reranked.map((item) => item.path)).size;
+  const perFileCap = Math.max(2, Math.ceil(topK / Math.max(distinctFiles, 1)));
   const selected = [];
+  const usedPerPath = new Map();
   let totalTokens = 0;
   for (const item of reranked) {
     if (selected.length >= topK) break;
+    const pathCount = usedPerPath.get(item.path) || 0;
+    if (pathCount >= perFileCap) {
+      continue;
+    }
     const itemTokens = estimateTokens(item.content);
     if (totalTokens + itemTokens > MAX_RAG_CONTEXT_TOKENS && selected.length > 0) {
       continue;
@@ -896,6 +925,7 @@ const rerankChunks = async ({ question, candidates, topK = TOP_K_CHUNKS }) => {
       snippet: item.content.slice(0, 360),
       content: item.content,
     });
+    usedPerPath.set(item.path, pathCount + 1);
     totalTokens += itemTokens;
   }
 
@@ -904,31 +934,43 @@ const rerankChunks = async ({ question, candidates, topK = TOP_K_CHUNKS }) => {
 
 /**
  * Score and retrieve top relevant RAG chunks using Stage 1 hybrid search + Stage 2 reranking.
+ *
+ * Hybrid fusion uses Reciprocal Rank Fusion instead of a linear blend: the vector
+ * similarity and the lexical score live on different scales, so a weighted sum lets one
+ * signal dominate wherever its values are larger. RRF ranks each signal separately and
+ * combines the ranks (1 / (RRF_K + rank)), the same way fuseHybridRanks() in
+ * pgvector.service.js does, so the in-process and pgvector paths agree.
  */
 const rankChunksForQuestion = ({ chunks, queryTokens, queryEmbedding, topK = TOP_K_CHUNKS }) => {
   if (!Array.isArray(chunks) || chunks.length === 0) return [];
 
-  const lexicalScores = chunks.map((chunk) => scoreLexicalChunk(queryTokens, chunk));
-  const maxLexical = Math.max(...lexicalScores, 1);
-
-  const scored = chunks.map((chunk, idx) => {
-    const lexicalNorm = lexicalScores[idx] / maxLexical;
+  const withSignals = chunks.map((chunk) => {
+    const lexical = scoreLexicalChunk(queryTokens, chunk);
     const vectorScore =
       queryEmbedding && Array.isArray(chunk.embedding) && chunk.embedding.length > 0
         ? Math.max(0, cosineSimilarity(queryEmbedding, chunk.embedding))
         : null;
+    return { chunk, lexical, vectorScore };
+  });
 
-    const combinedScore =
-      vectorScore !== null
-        ? 0.65 * vectorScore + 0.35 * lexicalNorm
-        : lexicalNorm;
+  // Rank each signal separately (1-based), mirroring fuseHybridRanks' index + 1.
+  const byVector = [...withSignals].sort((a, b) => (b.vectorScore ?? -1) - (a.vectorScore ?? -1));
+  const byLexical = [...withSignals].sort((a, b) => b.lexical - a.lexical);
+  const vectorRank = new Map(byVector.map((entry, index) => [entry, index + 1]));
+  const lexicalRank = new Map(byLexical.map((entry, index) => [entry, index + 1]));
 
+  const scored = withSignals.map((entry) => {
+    let rrfScore = 1 / (RRF_K + lexicalRank.get(entry));
+    if (entry.vectorScore !== null) {
+      rrfScore += 1 / (RRF_K + vectorRank.get(entry));
+    }
+    const chunk = entry.chunk;
     return {
       sourceType: chunk.sourceType,
       path: chunk.path,
       startLine: chunk.startLine || null,
       endLine: chunk.endLine || null,
-      score: Number(combinedScore.toFixed(4)),
+      score: Number(rrfScore.toFixed(4)),
       snippet: (chunk.content || "").slice(0, 360),
       content: chunk.content,
     };

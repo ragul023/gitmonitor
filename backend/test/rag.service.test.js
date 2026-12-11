@@ -7,6 +7,7 @@ const {
   rerankChunks,
   rewriteSearchQuery,
   selectFilesForIndexing,
+  tokenize,
 } = require("../src/services/rag.service");
 
 test("chunks text along line boundaries with overlap and redacts secrets", () => {
@@ -61,6 +62,88 @@ test("ranks chunks using hybrid vector similarity and lexical keyword match", ()
 
   assert.equal(ranked[0].path, "src/auth.middleware.js");
   assert.ok(ranked[0].score > ranked[1].score);
+});
+
+test("RRF fusion lets a strong lexical match beat a scale-dominant vector match", () => {
+  const chunks = [
+    {
+      sourceType: "file",
+      path: "src/vector-only.js",
+      startLine: 1,
+      endLine: 5,
+      content: "Unrelated utility code.",
+      embedding: [1.0, 0.0, 0.0],
+    },
+    {
+      sourceType: "file",
+      path: "src/lexical-strong.js",
+      startLine: 1,
+      endLine: 5,
+      content: "jwt auth token verification middleware.",
+      embedding: [0.3, 0.954, 0.0],
+    },
+    {
+      sourceType: "file",
+      path: "src/partial-match.js",
+      startLine: 1,
+      endLine: 5,
+      content: "jwt auth helper.",
+      embedding: [0.1, 0.995, 0.0],
+    },
+    {
+      sourceType: "file",
+      path: "src/irrelevant.js",
+      startLine: 1,
+      endLine: 5,
+      content: "Something else entirely.",
+      embedding: [0.0, 0.0, 0.0],
+    },
+  ];
+
+  // Vector rank 1 goes to vector-only.js (cos 1.0), lexical rank 1 to lexical-strong.js.
+  // The old linear blend (0.65*vector + 0.35*lexicalNorm) let the vector-only chunk win
+  // (0.65 vs 0.545); RRF ranks each signal separately and fuses the ranks, so the chunk
+  // that is near-best on BOTH signals (1/61 + 1/62) beats the best-on-one (1/61 + 1/63).
+  const ranked = rankChunksForQuestion({
+    chunks,
+    queryTokens: ["jwt", "auth", "token"],
+    queryEmbedding: [1.0, 0.0, 0.0],
+    topK: 4,
+  });
+
+  assert.equal(ranked[0].path, "src/lexical-strong.js");
+  assert.equal(ranked[0].score, Number((1 / 61 + 1 / 62).toFixed(4)));
+  assert.equal(ranked[1].path, "src/vector-only.js");
+});
+
+test("RRF falls back to lexical ranks when no embeddings are available", () => {
+  const chunks = [
+    {
+      sourceType: "file",
+      path: "src/a.js",
+      startLine: 1,
+      endLine: 5,
+      content: "plain content",
+    },
+    {
+      sourceType: "file",
+      path: "src/b.js",
+      startLine: 1,
+      endLine: 5,
+      content: "jwt auth token content",
+    },
+  ];
+
+  const ranked = rankChunksForQuestion({
+    chunks,
+    queryTokens: ["jwt", "auth", "token"],
+    queryEmbedding: null,
+    topK: 2,
+  });
+
+  assert.equal(ranked[0].path, "src/b.js");
+  assert.equal(ranked[0].score, Number((1 / 61).toFixed(4)));
+  assert.equal(ranked[1].score, Number((1 / 62).toFixed(4)));
 });
 
 test("computes cosine similarity safely", () => {
@@ -138,6 +221,70 @@ test("rerankChunks boosts exact phrase and activity-aligned sources within token
   assert.equal(usedReranker, false);
   assert.equal(chunks[0].path, "mongodb/recent-commits");
   assert.ok(chunks[0].snippet.includes("webhook signature"));
+});
+
+test("rerankChunks caps chunks per file so one file cannot crowd out the others", async () => {
+  // Eight candidates: six from one dominant file (all higher-scored than the rest), two
+  // from a second file. With 2 distinct files and topK=8 the per-file cap is 4, so the
+  // dominant file keeps 4 slots and the other file's chunks still get in.
+  const dominant = Array.from({ length: 6 }, (_, i) => ({
+    sourceType: "file",
+    path: "src/big-module.js",
+    startLine: i * 10 + 1,
+    endLine: i * 10 + 10,
+    score: 0.9 - i * 0.01,
+    content: `Chunk ${i} of the big module about authentication middleware handling tokens and sessions.`,
+  }));
+  const other = [
+    {
+      sourceType: "file",
+      path: "src/small-helper.js",
+      startLine: 1,
+      endLine: 10,
+      score: 0.4,
+      content: "Small helper for authentication tokens.",
+    },
+    {
+      sourceType: "file",
+      path: "src/small-helper.js",
+      startLine: 11,
+      endLine: 20,
+      score: 0.39,
+      content: "Second small helper chunk for authentication sessions.",
+    },
+  ];
+
+  const { chunks } = await rerankChunks({
+    question: "authentication tokens",
+    candidates: [...dominant, ...other],
+    topK: 8,
+  });
+
+  const fromDominant = chunks.filter((c) => c.path === "src/big-module.js").length;
+  const fromOther = chunks.filter((c) => c.path === "src/small-helper.js").length;
+  assert.equal(fromDominant, 4);
+  assert.equal(fromOther, 2);
+  assert.equal(chunks.length, 6);
+});
+
+test("rerankChunks relaxes the per-file cap when a single file supplies everything", async () => {
+  const oneFile = Array.from({ length: 6 }, (_, i) => ({
+    sourceType: "file",
+    path: "src/only-module.js",
+    startLine: i * 10 + 1,
+    endLine: i * 10 + 10,
+    score: 0.9 - i * 0.01,
+    content: `Chunk ${i} of the only module about authentication middleware.`,
+  }));
+
+  const { chunks } = await rerankChunks({
+    question: "authentication",
+    candidates: oneFile,
+    topK: 8,
+  });
+
+  assert.equal(chunks.length, 6);
+  assert.equal(chunks.filter((c) => c.path === "src/only-module.js").length, 6);
 });
 
 test("rewriteSearchQuery augments short follow-ups from conversation history when offline", async () => {
@@ -266,4 +413,34 @@ test("rerankChunks boosts README documentation for how/auth questions", async ()
   });
 
   assert.equal(chunks[0].path, "README.md");
+});
+
+test("tokenize emits both the original identifier and camelCase sub-tokens", () => {
+  const tokens = tokenize("getRepositoryAnalyticsSnapshot");
+  assert.ok(tokens.includes("getrepositoryanalyticssnapshot"), "original identifier kept");
+  assert.ok(tokens.includes("get"), "leading camelCase word kept");
+  assert.ok(tokens.includes("repository"), "mid camelCase word kept");
+  assert.ok(tokens.includes("analytics"), "mid camelCase word kept");
+  assert.ok(tokens.includes("snapshot"), "final camelCase word kept");
+});
+
+test("tokenize emits snake_case sub-tokens alongside the original identifier", () => {
+  const tokens = tokenize("repo_analytics_snapshot");
+  assert.ok(tokens.includes("repo_analytics_snapshot"), "original identifier kept");
+  assert.ok(tokens.includes("repo"), "first snake segment kept");
+  assert.ok(tokens.includes("analytics"), "mid snake segment kept");
+  assert.ok(tokens.includes("snapshot"), "final snake segment kept");
+});
+
+test("tokenize lowercases sub-tokens and drops one-character noise", () => {
+  const tokens = tokenize("getURLInfo a_b");
+  assert.ok(tokens.includes("url"), "acronym lowercased");
+  assert.ok(tokens.includes("info"), "camelCase suffix kept");
+  assert.ok(!tokens.includes("a") && !tokens.includes("b"), "single chars filtered");
+});
+
+test("tokenize handles empty and non-string input", () => {
+  assert.deepEqual(tokenize(""), []);
+  assert.deepEqual(tokenize(null), []);
+  assert.deepEqual(tokenize(undefined), []);
 });

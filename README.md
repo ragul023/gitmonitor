@@ -31,6 +31,8 @@ A full-stack GitHub repository activity monitor, branch/contributor analytics pl
   - **Feedback-Trained Assistant:** Thumbs-up confirmations (`verified_correct`) and thumbs-down correction reports (`user_correction`) are stored in MongoDB and `pgvector` (`user_memories`) to guide future responses.
   - **Production UX:** Live SSE token streaming, shining project-aware thinking status indicator, persistent chat sessions, clickable source previews with GitHub line links, Markdown + GFM tables, one-click copy, **Dark & Light theme switching**, telemetry, and per-user rate limiting.
 
+- **Reduced motion:** The landing page, account screens, and workspace skip GSAP entrance and scroll-triggered effects when your device requests reduced motion.
+
 ---
 
 ## Project Structure
@@ -203,7 +205,10 @@ Thanks to everyone who has contributed to **GitHub Monitor** — see [CONTRIBUTO
 | Avatar | GitHub | Role | PRs | Focus |
 | :---: | :--- | :--- | :---: | :--- |
 | <a href="https://github.com/ragul023"><img src="https://github.com/ragul023.png?size=80" width="40" height="40" alt="@ragul023" /></a> | [@ragul023](https://github.com/ragul023) | Creator & Maintainer | Core | Full-stack architecture, GitHub OAuth & webhooks, branch analytics, hybrid RAG (`pgvector`), and AI chat UI |
-| <a href="https://github.com/lb1192176991-lab"><img src="https://github.com/lb1192176991-lab.png?size=80" width="40" height="40" alt="@lb1192176991-lab" /></a> | [@lb1192176991-lab](https://github.com/lb1192176991-lab) | Contributor | 2 | PR #9: Export Chat as Markdown button in AI Assistant; PR #10: Vitest + React Testing Library setup |
+| <a href="https://github.com/lb1192176991-lab"><img src="https://github.com/lb1192176991-lab.png?size=80" width="40" height="40" alt="@lb1192176991-lab" /></a> | [@lb1192176991-lab](https://github.com/lb1192176991-lab) | Contributor | 5 | PR #9: Export Chat as Markdown button in AI Assistant; PR #10: Vitest + React Testing Library setup; PR #11: fix(rag): split camelCase and snake_case identifiers in tokenize(); PR #12: feat(rag): fuse in-process hybrid ranks with Reciprocal Rank Fusion; PR #13: feat(rag): cap chunks per file in Stage 2 reranking for source diversity |
+| <a href="https://github.com/thevidhipandey"><img src="https://avatars.githubusercontent.com/u/281605404?v=4&s=80" width="40" height="40" alt="@thevidhipandey" /></a> | [@thevidhipandey](https://github.com/thevidhipandey) | Contributor | 2 | PR #15: docs: update backend/ReadMe.md for pgvector RAG, env vars, and AI routes; PR #17: perf: add React lazy route loading and Vite vendor chunk splitting |
+| <a href="https://github.com/Numxhaux"><img src="https://avatars.githubusercontent.com/u/116252429?v=4&s=80" width="40" height="40" alt="@Numxhaux" /></a> | [@Numxhaux](https://github.com/Numxhaux) | Contributor | 3 | PR #48: fix(ui): make event and repository dialogs keyboard accessible; PR #50: fix(ui): make the mobile sidebar keyboard accessible; PR #51: feat(ui): filter events by date range |
+| <a href="https://github.com/AyushPaul26"><img src="https://avatars.githubusercontent.com/u/223253014?v=4&s=80" width="40" height="40" alt="@AyushPaul26" /></a> | [@AyushPaul26](https://github.com/AyushPaul26) | Contributor | 1 | PR #72: Respect reduced motion in GSAP page animations |
 <!-- CONTRIBUTORS:END -->
 
 ---

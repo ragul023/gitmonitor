@@ -21,6 +21,7 @@ Thank you to everyone who has built, improved, and maintained **GitHub Monitor**
 | <a href="https://github.com/lb1192176991-lab"><img src="https://github.com/lb1192176991-lab.png?size=80" width="40" height="40" alt="@lb1192176991-lab" /></a> | [@lb1192176991-lab](https://github.com/lb1192176991-lab) | Contributor | PR #9: Export Chat as Markdown button in AI Assistant; PR #10: Vitest + React Testing Library setup |
 | <a href="https://github.com/thevidhipandey"><img src="https://avatars.githubusercontent.com/u/281605404?v=4&s=80" width="40" height="40" alt="@thevidhipandey" /></a> | [@thevidhipandey](https://github.com/thevidhipandey) | Contributor | PR #15: docs: update backend/ReadMe.md for pgvector RAG, env vars, and AI routes |
 | <a href="https://github.com/Numxhaux"><img src="https://avatars.githubusercontent.com/u/116252429?v=4&s=80" width="40" height="40" alt="@Numxhaux" /></a> | [@Numxhaux](https://github.com/Numxhaux) | Contributor | PR #48: fix(ui): make event and repository dialogs keyboard accessible |
+| <a href="https://github.com/AyushPaul26"><img src="https://avatars.githubusercontent.com/u/223253014?v=4&s=80" width="40" height="40" alt="@AyushPaul26" /></a> | [@AyushPaul26](https://github.com/AyushPaul26) | Contributor | PR #72: Respect reduced motion in GSAP page animations |
 
 <!--
 When adding contributors, use:

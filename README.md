@@ -31,6 +31,8 @@ A full-stack GitHub repository activity monitor, branch/contributor analytics pl
   - **Feedback-Trained Assistant:** Thumbs-up confirmations (`verified_correct`) and thumbs-down correction reports (`user_correction`) are stored in MongoDB and `pgvector` (`user_memories`) to guide future responses.
   - **Production UX:** Live SSE token streaming, shining project-aware thinking status indicator, persistent chat sessions, clickable source previews with GitHub line links, Markdown + GFM tables, one-click copy, **Dark & Light theme switching**, telemetry, and per-user rate limiting.
 
+- **Reduced motion:** The landing page, account screens, and workspace skip GSAP entrance and scroll-triggered effects when your device requests reduced motion.
+
 ---
 
 ## Project Structure

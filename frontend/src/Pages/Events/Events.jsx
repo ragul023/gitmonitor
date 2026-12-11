@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState } from "react";
 import { gsap } from "gsap";
+import { withMotion } from "../../utils/withMotion";
 import { Search, Activity, GitCommit, GitPullRequest, CircleDot, X, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -150,14 +151,13 @@ function Events({ selectedRepositoryId }) {
     const rows = gsap.utils.toArray(".events-row", containerRef.current);
     if (!rows.length) return undefined;
 
-    const ctx = gsap.context(() => {
+    return withMotion(() => {
       gsap.fromTo(
         rows,
         { opacity: 0, y: 15 },
         { opacity: 1, y: 0, duration: 0.4, stagger: 0.04, ease: "power2.out", clearProps: "transform,opacity" }
       );
     }, containerRef);
-    return () => ctx.revert();
   }, [events]);
 
   const updateFilter = (setter, value) => {

@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { gsap } from 'gsap';
+import { withMotion } from '../../utils/withMotion';
 import { toast } from 'sonner';
 import {
   Activity,
@@ -215,7 +216,7 @@ function AI() {
   }, []);
 
   useEffect(() => {
-    const ctx = gsap.context(() => {
+    return withMotion(() => {
       const animateIfPresent = (selector, options) => {
         const targets = gsap.utils.toArray(selector, containerRef.current);
         if (targets.length) gsap.from(targets, options);
@@ -223,13 +224,12 @@ function AI() {
 
       animateIfPresent('.ai-page-header', { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out' });
     }, containerRef);
-    return () => ctx.revert();
   }, []);
 
   useEffect(() => {
     if (!showSuggestions || !containerRef.current) return undefined;
 
-    const ctx = gsap.context(() => {
+    return withMotion(() => {
       const chips = gsap.utils.toArray('.ai-suggested-chip', containerRef.current);
       if (chips.length) {
         gsap.fromTo(
@@ -247,7 +247,6 @@ function AI() {
         );
       }
     }, containerRef);
-    return () => ctx.revert();
   }, [showSuggestions]);
 
   useEffect(() => {

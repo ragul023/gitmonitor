@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/authContext";
 import { gsap } from "gsap";
+import { withMotion } from "../../utils/withMotion";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 import {
@@ -118,7 +119,7 @@ function LandingPage() {
   const aiSectionRef = useRef(null);
 
   useEffect(() => {
-    const ctx = gsap.context(() => {
+    return withMotion(() => {
       gsap
         .timeline({ defaults: { ease: "power2.out" } })
         .from(".hero-badge", {
@@ -198,10 +199,9 @@ function LandingPage() {
         );
       }
 
-      requestAnimationFrame(() => ScrollTrigger.refresh());
+      const refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh());
+      return () => cancelAnimationFrame(refreshFrame);
     }, landingRef);
-
-    return () => ctx.revert();
   }, []);
 
   const go = (path) => navigate(path);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 // import { Link } from "react-router-dom";
 import { gsap } from "gsap";
+import { withMotion } from "../utils/withMotion";
 import {
   Mail,
   Lock,
@@ -40,7 +41,7 @@ const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
 useEffect(() => {
-  const ctx = gsap.context(() => {
+  return withMotion(() => {
     const tl = gsap.timeline({
       defaults: {
         ease: "power3.out",
@@ -153,8 +154,6 @@ useEffect(() => {
       stagger: 0.4,
     });
   }, pageRef);
-
-  return () => ctx.revert();
 }, []);
 
   const handleChange = (e) => {

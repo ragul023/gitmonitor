@@ -209,6 +209,7 @@ Thanks to everyone who has contributed to **GitHub Monitor** — see [CONTRIBUTO
 | <a href="https://github.com/thevidhipandey"><img src="https://avatars.githubusercontent.com/u/281605404?v=4&s=80" width="40" height="40" alt="@thevidhipandey" /></a> | [@thevidhipandey](https://github.com/thevidhipandey) | Contributor | 2 | PR #15: docs: update backend/ReadMe.md for pgvector RAG, env vars, and AI routes; PR #17: perf: add React lazy route loading and Vite vendor chunk splitting |
 | <a href="https://github.com/Numxhaux"><img src="https://avatars.githubusercontent.com/u/116252429?v=4&s=80" width="40" height="40" alt="@Numxhaux" /></a> | [@Numxhaux](https://github.com/Numxhaux) | Contributor | 3 | PR #48: fix(ui): make event and repository dialogs keyboard accessible; PR #50: fix(ui): make the mobile sidebar keyboard accessible; PR #51: feat(ui): filter events by date range |
 | <a href="https://github.com/AyushPaul26"><img src="https://avatars.githubusercontent.com/u/223253014?v=4&s=80" width="40" height="40" alt="@AyushPaul26" /></a> | [@AyushPaul26](https://github.com/AyushPaul26) | Contributor | 1 | PR #72: Respect reduced motion in GSAP page animations |
+| <a href="https://github.com/mehmetalikaner"><img src="https://avatars.githubusercontent.com/u/366500291?v=4&s=80" width="40" height="40" alt="@mehmetalikaner" /></a> | [@mehmetalikaner](https://github.com/mehmetalikaner) | Contributor | 1 | PR #74: test: expand webhook handler coverage for bodySnippet, unmonitored repos and invalid identities |
 <!-- CONTRIBUTORS:END -->
 
 ---

@@ -6,6 +6,15 @@ In this project, we use GitHub Webhooks to receive repository events automatical
 
 ---
 
+## Webhook and background logs
+
+Verified deliveries produce one JSON line with a source and outcome. Use
+`deliveryId` and `eventType` to correlate deliveries. A numeric
+`githubRepositoryId` comes from GitHub, while `repositoryId` identifies the
+local repository record when available. Background indexing and recovery
+use the same format. A skipped recovery with status 401 means the account
+needs to reconnect GitHub in Settings.
+
 ## Local setup and environment configuration
 
 The backend and frontend are separate Node.js applications. Install dependencies

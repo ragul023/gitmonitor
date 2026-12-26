@@ -6,13 +6,10 @@ const {
 const { enqueueRepositoryRagIndex } = require("../services/rag-queue.service");
 
 const pullHandler = async (payload, deliveryId) => {
-    console.log("Reached Pull Request Handler");
-
     const repoData = payload.repository;
     const repo = await findMonitoredRepository(repoData);
 
     if (!repo) {
-        console.warn(`Ignoring pull request for unmonitored repository: ${repoData.full_name || repoData.id}`);
         return null;
     }
 
@@ -54,7 +51,6 @@ const pullHandler = async (payload, deliveryId) => {
         }
     );
 
-    console.log("Pull Request event saved:", event._id);
     enqueueRepositoryRagIndex(repo._id);
 
     return event;

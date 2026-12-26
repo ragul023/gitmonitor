@@ -7,13 +7,10 @@ const {
 const { enqueueRepositoryRagIndex } = require("../services/rag-queue.service");
 
 const pushHandler = async (payload, deliveryId) => {
-    console.log("Reached Push Handler");
-
     const repoData = payload.repository;
     const repo = await findMonitoredRepository(repoData);
 
     if (!repo) {
-        console.warn(`Ignoring push for unmonitored repository: ${repoData.full_name || repoData.id}`);
         return null;
     }
 
@@ -98,8 +95,6 @@ const pushHandler = async (payload, deliveryId) => {
         { _id: event._id },
         { $set: { status: "processed", processedAt } }
     );
-
-    console.log("Push event saved:", event._id);
 
     const changedPaths = [];
     const removedPaths = [];

@@ -14,7 +14,6 @@ const getCommitData = (commit, repositoryId, branchName, syncRunId) => {
   }
 
   const author = commit.author;
-  const committer = commit.committer;
   const commitAuthor = commit.commit?.author;
   const commitCommitter = commit.commit?.committer;
   const authorUsername = author?.login || undefined;
@@ -159,7 +158,7 @@ const syncRepositoryBranches = async ({
     );
 
     let page = 1;
-    let pageCommits = [];
+    let pageCommits;
     let commitCount = 0;
     const contributors = new Set();
     do {

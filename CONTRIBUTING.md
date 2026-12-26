@@ -68,8 +68,9 @@ Thank you for considering contributing to **GitHub Monitor**! Contributions of a
 Run all backend tests and frontend lint + production build locally:
 
 ```bash
-# Backend tests (Node.js built-in test runner)
+# Backend lint & tests (Node.js built-in test runner)
 cd backend
+npm run lint
 npm test
 
 # Frontend lint & build
@@ -90,7 +91,7 @@ npm run build
 3. **Automated CI Verification (`.github/workflows/ci.yml`):**
    Every PR automatically runs:
    - **Secret & Config Hygiene (`hygiene-check`)**: Fails if `.env` or private key files are committed.
-   - **Backend Tests (`backend-test`)**: Runs `npm ci`, migration syntax check, and `npm test` on Node 22.
+   - **Backend Tests (`backend-test`)**: Runs `npm ci`, `npm run lint`, migration syntax check, and `npm test` on Node 22.
    - **Frontend Lint & Build (`frontend-build`)**: Runs `npm ci`, `npm run lint`, and `npm run build` on Node 22.
    - **Required Gate (`CI Passed`)**: Confirms all checks passed before maintainer review.
 4. **Review & Merge:**

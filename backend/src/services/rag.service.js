@@ -1237,7 +1237,7 @@ const retrieveRagContext = async ({
         limit: CANDIDATE_K,
       });
 
-  let totalIndexedCount = existingCount;
+  let totalIndexedCount;
   if (usePgVector) {
     totalIndexedCount = await pgvector.countRagChunks(repository._id);
     if (!Array.isArray(candidates)) {

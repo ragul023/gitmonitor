@@ -10,6 +10,7 @@
   
     
   "test": "node --test",
+  "lint": "eslint src test scripts",
   "eval:rag": "node scripts/eval-rag.js",
   "migrate:pgvector": "node scripts/migrate-rag-to-pgvector.js",
   
@@ -50,6 +51,9 @@
   },
   
   "devDependencies": {
+  "@eslint/js": "^10.0.1",
+  "eslint": "^10.17.0",
+  "globals": "^17.15.1",
   
     
   "nodemon": "^3.1.14"

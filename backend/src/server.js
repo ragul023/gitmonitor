@@ -1,5 +1,6 @@
 require("dotenv").config();
 
+const { logOperation } = require("./services/structuredLog.service");
 const app = require("./app");
 const connectDB = require("./config/db.js");
 const pgvector = require("./services/pgvector.service");
@@ -13,8 +14,8 @@ const startServer = async () => {
 
     try {
         await recoverStaleRagJobsOnStartup();
-    } catch (recoveryError) {
-        console.warn("Startup RAG recovery failed:", recoveryError.message);
+    } catch {
+        logOperation("rag_recovery", "failed");
     }
 
     if (pgvector.isPgVectorEnabled()) {
@@ -29,8 +30,8 @@ const startServer = async () => {
     app.listen(PORT, () => {
         console.log(`Server is running on ${PORT}`);
         const timer = setTimeout(() => {
-            void recoverMissedWebhooksOnStartup().catch((err) => {
-                console.warn("Startup webhook recovery failed:", err.message);
+            void recoverMissedWebhooksOnStartup().catch(() => {
+                logOperation("webhook_recovery", "failed");
             });
         }, 3000);
         timer.unref?.();

@@ -1,3 +1,4 @@
+const { logOperation } = require("./structuredLog.service");
 const mongoose = require("mongoose");
 const Repository = require("../models/Repository.model");
 const User = require("../models/User.model");
@@ -190,10 +191,12 @@ const recoverMissedWebhooksForRepository = async ({
         redelivered += 1;
       } catch (err) {
         if (err.response?.status === 401) throw err;
-        console.warn(
-          `Webhook recovery failed for ${repository.owner.username}/${repository.name} delivery ${delivery.id}:`,
-          err.response?.status || err.message
-        );
+        logOperation("webhook_redelivery", "failed", {
+          repositoryId: repository._id,
+          deliveryId: delivery.guid,
+          eventType: delivery.event,
+          status: err.response?.status,
+        });
       }
     }
 
@@ -251,13 +254,13 @@ const recoverMissedWebhooksForUser = async (userId, { force = false } = {}) => {
     } catch (err) {
       if (err.response?.status === 401) {
         authExpired = true;
-        console.warn("Webhook recovery skipped (401): GitHub token expired or revoked — reconnect GitHub in Settings.");
+        logOperation("webhook_recovery", "skipped", { repositoryId: repository._id, status: 401 });
         break;
       }
-      console.warn(
-        `Webhook recovery check skipped for ${repository.owner?.username}/${repository.name}:`,
-        err.response?.status || err.message
-      );
+      logOperation("webhook_recovery", "skipped", {
+        repositoryId: repository._id,
+        status: err.response?.status,
+      });
     }
   }
 
@@ -311,18 +314,18 @@ const recoverMissedWebhooksOnStartup = async () => {
     } catch (err) {
       if (err.response?.status === 401) {
         expiredUsers.add(uid);
-        console.warn(`Startup webhook recovery skipped for user ${uid} (401): Reconnect GitHub in Settings.`);
+        logOperation("webhook_recovery", "skipped", { repositoryId: repository._id, status: 401 });
         continue;
       }
-      console.warn(
-        `Startup webhook recovery skipped for ${repository.owner?.username}/${repository.name}:`,
-        err.response?.status || err.message
-      );
+      logOperation("webhook_recovery", "skipped", {
+        repositoryId: repository._id,
+        status: err.response?.status,
+      });
     }
   }
 
   if (recovered > 0 || redelivered > 0) {
-    console.log(`Startup webhook recovery restored ${recovered} missed events (${redelivered} redeliveries)`);
+    logOperation("webhook_recovery", "completed", { recovered, redelivered });
   }
 
   return { repositoriesChecked: repositories.length, recovered, redelivered };

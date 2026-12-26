@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const { logOperation } = require("../services/structuredLog.service");
 const eventDispatcher = require("../services/eventdispatcher.service");
 
 const isValidSignature = (signature, rawBody, secret) => {
@@ -25,14 +26,9 @@ const isValidSignature = (signature, rawBody, secret) => {
 };
 
 const processWebhook = async (req, res) => {
-    // console.log("GitHub webhook received");
-
     const event = req.headers["x-github-event"];
     const deliveryId = req.headers["x-github-delivery"];
     const body = req.body;
-
-    console.log("Event:", event);
-    console.log("Delivery ID:", deliveryId);
 
     if (!event) {
         return res.status(400).json({
@@ -64,14 +60,23 @@ const processWebhook = async (req, res) => {
         });
     }
 
+    const context = {
+        deliveryId,
+        eventType: event,
+        githubRepositoryId: body.repository?.id,
+    };
     try {
         const processedEvent = await eventDispatcher.dispatch(event, body, deliveryId);
 
+        logOperation("webhook", processedEvent ? "processed" : "ignored", {
+            ...context,
+            repositoryId: processedEvent?.repositoryId,
+        });
         return res.status(200).json({
             message: processedEvent ? "Webhook processed" : "Webhook received but ignored",
         });
-    } catch (error) {
-        console.error("Webhook processing failed:", error);
+    } catch {
+        logOperation("webhook", "failed", context);
 
         return res.status(500).json({
             message: "Webhook processing failed",

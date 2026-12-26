@@ -16,8 +16,6 @@ const dispatch = (event, body , deliveryId) => {
     const handler = eventHandlers[event]
         || ((payload, webhookDeliveryId) => genericHandler(event, payload, webhookDeliveryId));
 
-    console.log(`Dispatching ${event} event`);
-
     return handler(body,deliveryId);
 };
 

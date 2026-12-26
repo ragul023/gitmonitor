@@ -1,3 +1,4 @@
+const { logOperation } = require("./structuredLog.service");
 const mongoose = require("mongoose");
 const Repository = require("../models/Repository.model");
 const User = require("../models/User.model");
@@ -44,7 +45,7 @@ const recoverStaleRagJobsOnStartup = async () => {
 
   const recovered = Number(result.modifiedCount ?? result.nModified ?? 0);
   if (recovered > 0) {
-    console.log(`Startup RAG recovery marked ${recovered} interrupted job(s) as failed`);
+    logOperation("rag_recovery", "completed", { recovered });
   }
   return { recovered };
 };
@@ -94,7 +95,7 @@ const runQueuedJob = async (repositoryId, hints) => {
       }
     );
   } catch (error) {
-    console.error("Background RAG indexing failed:", error.message);
+    logOperation("rag_index", "failed", { repositoryId });
     try {
       await Repository.updateOne(
         { _id: repositoryId },

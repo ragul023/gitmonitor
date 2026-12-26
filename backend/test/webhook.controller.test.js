@@ -82,3 +82,47 @@ test("webhook rejects missing delivery IDs and invalid signatures", async (t) =>
     assert.equal(validResponse.statusCode, 200);
     assert.equal(dispatchCount, 1);
 });
+
+test("verified webhooks emit a single metadata record without headers, payload or errors", async (t) => {
+    const originalSecret = process.env.GITHUB_WEBHOOK_SECRET;
+    t.after(() => {
+        if (originalSecret === undefined) delete process.env.GITHUB_WEBHOOK_SECRET;
+        else process.env.GITHUB_WEBHOOK_SECRET = originalSecret;
+    });
+    process.env.GITHUB_WEBHOOK_SECRET = "local-test-secret";
+    const body = { repository: { id: 100 }, privateField: "private payload" };
+    const rawBody = Buffer.from(JSON.stringify(body));
+    const signature = crypto.createHmac("sha256", process.env.GITHUB_WEBHOOK_SECRET)
+        .update(rawBody).digest("hex");
+    const deliveryId = "a4e4cf80-4979-42a6-bce1-283918ab32fa";
+    const headers = {
+        "x-github-event": "issues",
+        "x-github-delivery": deliveryId,
+        "x-hub-signature-256": "sha256=" + signature,
+        authorization: "Bearer private-header",
+    };
+    const messages = [];
+    for (const method of ["log", "warn", "error"]) {
+        t.mock.method(console, method, (...args) => messages.push(args));
+    }
+    const repositoryId = "0123456789abcdef01234567";
+    const dispatch = t.mock.method(eventDispatcher, "dispatch", async () => ({ repositoryId }));
+    const context = { source: "webhook", eventType: "issues", deliveryId, githubRepositoryId: 100 };
+
+    await processWebhook({ headers, body, rawBody }, createResponse());
+    dispatch.mock.mockImplementation(async () => null);
+    await processWebhook({ headers, body, rawBody }, createResponse());
+    dispatch.mock.mockImplementation(async () => { throw new Error("private error"); });
+    await processWebhook({ headers, body, rawBody }, createResponse());
+
+    assert.equal(messages.length, 3);
+    const entries = messages.map((args) => {
+        assert.equal(args.length, 1);
+        return JSON.parse(args[0]);
+    });
+    assert.deepEqual(entries, [
+        { ...context, outcome: "processed", repositoryId },
+        { ...context, outcome: "ignored" },
+        { ...context, outcome: "failed" },
+    ]);
+});

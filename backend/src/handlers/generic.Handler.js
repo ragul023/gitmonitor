@@ -7,13 +7,11 @@ const { enqueueRepositoryRagIndex } = require("../services/rag-queue.service");
 
 const genericHandler = async (eventType, payload, deliveryId) => {
     if (!payload?.repository) {
-        console.warn(`Ignoring ${eventType} webhook without repository information`);
         return null;
     }
 
     const repo = await findMonitoredRepository(payload.repository);
     if (!repo) {
-        console.warn(`Ignoring ${eventType} for unmonitored repository: ${payload.repository?.full_name || payload.repository?.id}`);
         return null;
     }
 

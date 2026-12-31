@@ -100,6 +100,7 @@ GITHUB_CALLBACK_URL=http://localhost:5000/api/auth/github/callback
 FRONTEND_URL=http://localhost:5173
 BACKEND_PUBLIC_URL=https://<your-ngrok-or-public-https-url>
 GITHUB_WEBHOOK_SECRET=<strong-random-webhook-secret>
+GITHUB_WEBHOOK_LIMIT_BYTES=2097152
 
 NVIDIA_API_KEY=<your-nvidia-api-key>
 NVIDIA_API_BASE_URL=https://integrate.api.nvidia.com/v1

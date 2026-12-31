@@ -126,3 +126,46 @@ test("verified webhooks emit a single metadata record without headers, payload o
         { ...context, outcome: "failed" },
     ]);
 });
+
+test("large JSON is accepted only for webhooks and signed over the original bytes", async (t) => {
+    const previous = process.env.GITHUB_WEBHOOK_SECRET;
+    process.env.GITHUB_WEBHOOK_SECRET = "local-webhook-test";
+    t.after(() => {
+        if (previous === undefined) delete process.env.GITHUB_WEBHOOK_SECRET;
+        else process.env.GITHUB_WEBHOOK_SECRET = previous;
+    });
+    const dispatch = t.mock.method(eventDispatcher, "dispatch", async () => ({ _id: "event" }));
+    const app = require("../src/app");
+    const server = app.listen(0, "127.0.0.1");
+    t.after(() => server.close());
+    await require("node:events").once(server, "listening");
+    const url = "http://127.0.0.1:" + server.address().port;
+    const payload = { commits: [{ message: "x".repeat(110 * 1024) }] };
+    const body = JSON.stringify(payload, null, 2);
+    const signature = crypto.createHmac("sha256", process.env.GITHUB_WEBHOOK_SECRET)
+        .update(body).digest("hex");
+    const post = async (path, data = body) => {
+        const response = await fetch(url + path, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-GitHub-Event": "push",
+                "X-GitHub-Delivery": "large-delivery",
+                "X-Hub-Signature-256": "sha256=" + signature,
+            },
+            body: data,
+        });
+        await response.text();
+        return response.status;
+    };
+
+    const webhook = "/api/webhooks/github";
+    assert.equal(await post(webhook), 200);
+    assert.deepEqual(dispatch.mock.calls[0].arguments, ["push", payload, "large-delivery"]);
+    assert.equal(await post(webhook, body + " "), 401);
+    assert.equal(await post(webhook, JSON.stringify("x".repeat(2 * 1024 * 1024))), 413);
+    for (const path of ["/api/auth/login", "/api/ai/chat"]) {
+        assert.equal(await post(path), 413);
+    }
+    assert.equal(dispatch.mock.callCount(), 1);
+});

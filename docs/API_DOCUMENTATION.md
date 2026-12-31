@@ -100,7 +100,7 @@ GitHub OAuth callback (`?code=...&state=...`). Exchanges code for token, links G
 ## 3. GitHub Webhooks (`/api/webhooks`)
 
 ### `POST /api/webhooks/github`
-Receives GitHub repository webhook deliveries.
+Receives GitHub repository webhook deliveries. The JSON limit defaults to 2 MiB. Set `GITHUB_WEBHOOK_LIMIT_BYTES` to a positive integer to override it. Larger requests return `413` before dispatch. Other JSON endpoints retain the 100 KiB limit.
 
 **Required Headers:**
 - `x-github-event`: GitHub event name (`push`, `pull_request`, `issues`, `ping`, etc.)

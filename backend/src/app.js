@@ -1,4 +1,4 @@
-  const express = require("express");
+const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 
@@ -17,15 +17,20 @@ app.use(
   })
 );
 
-app.use(express.json({
-  verify: (req, res, buffer) => {
-    req.rawBody = Buffer.from(buffer);
-  },
-}));
+const webhookLimit = Number(process.env.GITHUB_WEBHOOK_LIMIT_BYTES || 2 * 1024 * 1024);
+if (!Number.isSafeInteger(webhookLimit) || webhookLimit <= 0) {
+  throw new Error("GITHUB_WEBHOOK_LIMIT_BYTES must be a positive integer");
+}
 
 app.use(cookieParser());
+app.use("/api/webhooks", express.json({
+  limit: webhookLimit,
+  verify: (req, res, buffer) => {
+    req.rawBody = buffer;
+  },
+}), webhookRoutes);
 
-app.use("/api/webhooks", webhookRoutes);
+app.use(express.json({ limit: "100kb" }));
 app.use("/api/auth", authRoutes);
 app.use("/api/repositories", repositoryRoutes);
 app.use("/api/events", eventsRoutes);
